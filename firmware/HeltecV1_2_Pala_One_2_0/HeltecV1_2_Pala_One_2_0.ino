@@ -57,7 +57,7 @@ static const int MARGIN_X = 6;
 // (dark blob + vertical lines from over-pressure during case assembly).
 // Render everything to the right of this margin so the device stays usable.
 // Bump higher if the damaged region grows.
-static const int LEFT_MARGIN = 38;
+static const int LEFT_MARGIN = 68;
 static const int TOP_PAD = 0;
 static const int BOT_PAD = 0;
 static const int STATUS_H = 8;
