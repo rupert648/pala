@@ -22,7 +22,7 @@ U8G2_FOR_ADAFRUIT_GFX u8g2;
 // ============================================================================
 //  Firmware / Product constants
 // ============================================================================
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.0.0-rcm1"
 
 static const int SCREEN_W = 250;
 static const int SCREEN_H = 122;
@@ -53,6 +53,11 @@ static const int FULL_REFRESH_EVERY_N_PAGES = 100;
 static const int MENU_FULL_REFRESH_EVERY = 60;
 
 static const int MARGIN_X = 6;
+// Custom for this unit: left ~15% of the e-ink panel is physically damaged
+// (dark blob + vertical lines from over-pressure during case assembly).
+// Render everything to the right of this margin so the device stays usable.
+// Bump higher if the damaged region grows.
+static const int LEFT_MARGIN = 38;
 static const int TOP_PAD = 0;
 static const int BOT_PAD = 0;
 static const int STATUS_H = 8;
@@ -435,7 +440,7 @@ static const LayoutMetrics& getMetrics() {
     g_metrics.descent = u8g2.getFontDescent();
     g_metrics.lineH = (g_metrics.ascent - g_metrics.descent) + g_settings.lineGap;
 
-    int w = SCREEN_W - (MARGIN_X * 2);
+    int w = SCREEN_W - LEFT_MARGIN - MARGIN_X;
     if (w < 50) w = 50;
     g_metrics.maxWidth = w;
 
@@ -1743,14 +1748,16 @@ static void drawCenter(const char* a, const char* b = nullptr) {
   int y = (SCREEN_H / 2) - lineH / 2;
   if (b) y -= lineH / 2;
 
+  // Center inside the usable area, not the full screen.
+  const int usableW = SCREEN_W - LEFT_MARGIN - MARGIN_X;
   int wA = u8g2.getUTF8Width(a);
-  u8g2.setCursor((SCREEN_W - wA) / 2, y);
+  u8g2.setCursor(LEFT_MARGIN + (usableW - wA) / 2, y);
   u8g2.print(a);
 
   if (b) {
     y += lineH;
     int wB = u8g2.getUTF8Width(b);
-    u8g2.setCursor((SCREEN_W - wB) / 2, y);
+    u8g2.setCursor(LEFT_MARGIN + (usableW - wB) / 2, y);
     u8g2.print(b);
   }
   display.update();
@@ -1771,12 +1778,12 @@ static void drawToastIfActive() {
   }
 
   const int yTop = SCREEN_H - STATUS_H;
-  gfx.fillRect(0, yTop, SCREEN_W, STATUS_H, 0);
+  gfx.fillRect(LEFT_MARGIN, yTop, SCREEN_W - LEFT_MARGIN, STATUS_H, 0);
   
 
   u8g2.setFont(u8g2_font_6x10_tf);
   int textY = SCREEN_H - 1;
-  u8g2.setCursor(MARGIN_X, textY);
+  u8g2.setCursor(LEFT_MARGIN, textY);
   u8g2.print(g_toast.msg.c_str());
   u8g2.setFont(MAIN_FONT);
 }
@@ -1824,7 +1831,7 @@ static uint32_t readPageFromFile(File& f, uint32_t startPos, bool draw, String* 
     trimTrailingSpaces(printable);
 
     if (draw) {
-      u8g2.setCursor(MARGIN_X, cursorY);
+      u8g2.setCursor(LEFT_MARGIN, cursorY);
       u8g2.print(printable.c_str());
       cursorY += m.lineH;
     }
@@ -2062,10 +2069,10 @@ static void drawStatusBar(uint32_t startOffset) {
 
   if (SHOW_PROGRESS_BAR) {
     const int padR = SHOW_PAGE_NUMBER ? (pageTextW + 8) : 0;
-    int w = (SCREEN_W - 2 * MARGIN_X) - padR;
+    int w = (SCREEN_W - LEFT_MARGIN - MARGIN_X) - padR;
     if (w < 40) w = 40;
 
-    int x0 = MARGIN_X;
+    int x0 = LEFT_MARGIN;
     int yTop = SCREEN_H - 7;
     int barH = 4;
     int filled = (int)((startOffset * (uint32_t)w) / (uint32_t)total);
@@ -2147,7 +2154,7 @@ static void renderCurrentPage() {
 // ============================================================================
 static const int UI_HEADER_TOP = 6;
 static const int UI_HEADER_GAP = 6;
-static const int UI_LIST_LEFT = MARGIN_X + 4;
+static const int UI_LIST_LEFT = LEFT_MARGIN + 4;
 static const int UI_DEPTH_INDENT = 10;
 
 static int drawSectionHeader(const char* title, bool bold = true) {
@@ -2163,7 +2170,7 @@ static int drawSectionHeader(const char* title, bool bold = true) {
     headerText = title;
   }
 
-  u8g2.setCursor(MARGIN_X, yTitle);
+  u8g2.setCursor(LEFT_MARGIN, yTitle);
   u8g2.print(headerText);
 
 #if HAS_BATTERY
@@ -2171,7 +2178,7 @@ static int drawSectionHeader(const char* title, bool bold = true) {
 #endif
 
   int lineY = yTitle + 4;
-  gfx.drawFastHLine(MARGIN_X, lineY, SCREEN_W - (MARGIN_X * 2), 1);
+  gfx.drawFastHLine(LEFT_MARGIN, lineY, SCREEN_W - LEFT_MARGIN - MARGIN_X, 1);
 
   int contentTop = lineY + UI_HEADER_GAP + 11;
 
@@ -2350,7 +2357,7 @@ static void drawAbout() {
 
   for (int i = 0; i < 5; i++) {
     u8g2.setFont(i == 0 ? BOLD_FONT : MAIN_FONT);
-    u8g2.setCursor(MARGIN_X, y);
+    u8g2.setCursor(LEFT_MARGIN, y);
     u8g2.print(rows[i].c_str());
     y += lineH;
   }
@@ -3600,32 +3607,32 @@ static void startUploadMode() {
   int y = drawSectionHeader("Upload", true);
 
   u8g2.setFont(BOLD_FONT);
-  u8g2.setCursor(MARGIN_X, y);
+  u8g2.setCursor(LEFT_MARGIN, y);
   u8g2.print("Wi-Fi");
   y += 14;
 
   u8g2.setFont(MAIN_FONT);
-  u8g2.setCursor(MARGIN_X, y);
+  u8g2.setCursor(LEFT_MARGIN, y);
   u8g2.print(AP_SSID);
   y += 16;
 
   u8g2.setFont(BOLD_FONT);
-  u8g2.setCursor(MARGIN_X, y);
+  u8g2.setCursor(LEFT_MARGIN, y);
   u8g2.print("Password");
   y += 14;
 
   u8g2.setFont(MAIN_FONT);
-  u8g2.setCursor(MARGIN_X, y);
+  u8g2.setCursor(LEFT_MARGIN, y);
   u8g2.print(AP_PASS);
   y += 16;
 
   u8g2.setFont(BOLD_FONT);
-  u8g2.setCursor(MARGIN_X, y);
+  u8g2.setCursor(LEFT_MARGIN, y);
   u8g2.print("Open");
   y += 14;
 
   u8g2.setFont(MAIN_FONT);
-  u8g2.setCursor(MARGIN_X, y);
+  u8g2.setCursor(LEFT_MARGIN, y);
   u8g2.print(url.c_str());
   y += 18;
 
@@ -3759,6 +3766,39 @@ void setup() {
   }
 
   prefs.begin("ereader", false);
+
+  // One-shot: wipe stale per-book page-offset caches.
+  // The custom LEFT_MARGIN changes the text-wrap width, so any cached page
+  // boundaries written by an earlier firmware are now wrong. Runs once per
+  // CACHE_SCHEMA value, then sets the flag so it won't re-run on later boots.
+  // Bump CACHE_SCHEMA whenever the layout changes in a way that invalidates pagination.
+  {
+    const int CACHE_SCHEMA = 2;
+    if (prefs.getInt("cfg_cache_v", 0) < CACHE_SCHEMA) {
+      File root = FS.open("/");
+      if (root && root.isDirectory()) {
+        File f = root.openNextFile();
+        while (f) {
+          String entryName = String(f.name());
+          bool isDir = f.isDirectory();
+          f.close();
+          if (!isDir) {
+            String leaf = entryName.startsWith("/")
+              ? entryName.substring(1)
+              : entryName;
+            if (leaf.startsWith("pc_") && leaf.endsWith(".bin")) {
+              String full = String("/") + leaf;
+              FS.remove(full);
+            }
+          }
+          f = root.openNextFile();
+        }
+      }
+      if (root) root.close();
+      prefs.putInt("cfg_cache_v", CACHE_SCHEMA);
+    }
+  }
+
   loadSettings();
   loadBooks();
   registerWebRoutes();
